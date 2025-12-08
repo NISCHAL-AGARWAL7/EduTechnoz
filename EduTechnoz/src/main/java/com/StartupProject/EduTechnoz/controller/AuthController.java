@@ -2,6 +2,7 @@ package com.StartupProject.EduTechnoz.controller;
 
 import com.StartupProject.EduTechnoz.dto.LoginRequestDto;
 import com.StartupProject.EduTechnoz.dto.LoginResponseDto;
+import com.StartupProject.EduTechnoz.dto.SignupRequestDto;
 import com.StartupProject.EduTechnoz.dto.SignupResponseDto;
 import com.StartupProject.EduTechnoz.model.User;
 import com.StartupProject.EduTechnoz.service.UserService;
@@ -17,8 +18,8 @@ public class AuthController {
     private final UserService userService;
 
     @PostMapping("/signup")
-    public ResponseEntity<SignupResponseDto> signup(@RequestBody User user) {
-        return ResponseEntity.ok(userService.registerUser(user));
+    public ResponseEntity<SignupResponseDto> signup(@RequestBody SignupRequestDto req) {
+        return ResponseEntity.ok(userService.registerUser(req));
     }
 
     @PostMapping("/verifyOtp")

@@ -3,6 +3,8 @@ package com.StartupProject.EduTechnoz.dto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @AllArgsConstructor
 public class LoginResponseDto {
@@ -10,4 +12,5 @@ public class LoginResponseDto {
     private Long id;
     private String email;
     private String name;
+    private List<String> roles;
 }
