@@ -4,7 +4,6 @@ import com.StartupProject.EduTechnoz.dto.LoginRequestDto;
 import com.StartupProject.EduTechnoz.dto.LoginResponseDto;
 import com.StartupProject.EduTechnoz.dto.SignupRequestDto;
 import com.StartupProject.EduTechnoz.dto.SignupResponseDto;
-import com.StartupProject.EduTechnoz.model.User;
 import com.StartupProject.EduTechnoz.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

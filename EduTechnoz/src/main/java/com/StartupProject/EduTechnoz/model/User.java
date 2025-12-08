@@ -40,10 +40,6 @@ public class User {
     @NotBlank(message = "Password is required")
     private String password;
 
-    public boolean getVerified(String valueOf) {
-        return Boolean.parseBoolean(valueOf);
-    }
-
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "user_roles",
