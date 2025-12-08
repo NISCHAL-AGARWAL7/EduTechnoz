@@ -61,7 +61,7 @@ public class UserServiceImp implements UserService {
                 .name(req.getName())
                 .email(req.getEmail())
                 .password(passwordEncoder.encode(req.getPassword()))
-                .verified("false")    // OTP verify hone ke baad "true" hoga
+                .verified("false")
                 .roles(roles)
                 .build();
 

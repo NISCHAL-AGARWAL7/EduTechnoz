@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Component
 public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler {
@@ -50,11 +51,15 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
         }
 
         User user = optionalUser.get();
-        // redirect to frontend with token & user info
+        String roles = user.getRoles().stream()
+                .map(Enum::name)           // STUDENT, MENTOR, ADMIN
+                .collect(Collectors.joining(","));
+
         response.sendRedirect(frontendUrl+"/oauth2/success"
                 + "?token=" + token
                 + "&id=" + user.getId()
                 + "&email=" + email
-                + "&name=" + name);
+                + "&name=" + name
+                + "&roles=" + roles);
     }
 }
