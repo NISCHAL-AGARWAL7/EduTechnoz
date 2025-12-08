@@ -28,29 +28,26 @@ public class UserServiceImp implements UserService {
     @Autowired
     private OtpService otpService;
 
-    private Map<String, String> tokenStorage = new HashMap<>();
+    private Map<String,String> tokenStorage = new HashMap<>();
 
+    // ------------- SIGNUP -------------
     @Override
     public SignupResponseDto registerUser(SignupRequestDto req) {
+
         if (userRepository.existsByEmail(req.getEmail())) {
             throw new RuntimeException("User already exists");
         }
 
+        // role choose karega STUDENT / MENTOR
         Role selectedRole;
         if (req.getRole() == null) {
-            selectedRole = Role.STUDENT;
+            selectedRole = Role.STUDENT; // default
         } else {
             switch (req.getRole().toUpperCase()) {
-                case "STUDENT":
-                    selectedRole = Role.STUDENT;
-                    break;
-                case "MENTOR":
-                    selectedRole = Role.MENTOR;
-                    break;
-                case "ADMIN":
-                    throw new RuntimeException("You cannot register as ADMIN.");
-                default:
-                    throw new RuntimeException("Invalid role selected.");
+                case "STUDENT" -> selectedRole = Role.STUDENT;
+                case "MENTOR"  -> selectedRole = Role.MENTOR;
+                case "ADMIN"   -> throw new RuntimeException("You cannot register as ADMIN.");
+                default        -> throw new RuntimeException("Invalid role selected.");
             }
         }
 
@@ -59,23 +56,26 @@ public class UserServiceImp implements UserService {
 
         User saveUser = User.builder()
                 .name(req.getName())
-                .email(req.getEmail())
+                .email(req.getEmail().trim().toLowerCase())
                 .password(passwordEncoder.encode(req.getPassword()))
-                .verified("false")
+                .verified("false")              // ⭐ IMPORTANT: signup pe false
                 .roles(roles)
                 .build();
 
-        userRepository.save(saveUser);
-        System.out.println("Generated ID: " + saveUser.getId());
+        saveUser = userRepository.save(saveUser);
 
+        System.out.println("Signup -> Saved user id = " + saveUser.getId()
+                + ", verified = " + saveUser.getVerified());
+
+        // OTP generate + send
         String otp = EmailService.generateAlphanumericOtp(6);
-
         otpService.saveOtp(saveUser.getEmail(), otp);
 
         emailService.sendSimpleEmail(
                 saveUser.getEmail(),
                 "EduTechnoz Signup OTP",
-                "Hello " + saveUser.getName() + ",\nYour OTP is: " + otp + "\nIt will expire in 5 minutes."
+                "Hello " + saveUser.getName()
+                        + ",\nYour OTP is: " + otp + "\nIt will expire in 5 minutes."
         );
 
         return new SignupResponseDto(
@@ -85,35 +85,52 @@ public class UserServiceImp implements UserService {
         );
     }
 
-    // 🔥 OTP VERIFY
+    // ------------- VERIFY OTP -------------
     @Override
     public String verifyOtp(String email, String otp) {
+
+        // clean email
+        email = email.trim().toLowerCase();
+
         boolean isValid = otpService.validateOtp(email, otp);
 
-        if (isValid) {
-            User user = userRepository.findByEmail(email)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-
-            user.setVerified("true");
-            userRepository.save(user);
-
-            return "OTP verified successfully! Your account is now active.";
-        } else {
+        if (!isValid) {
             return "Invalid OTP!";
         }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        System.out.println("verifyOtp -> Before: verified = " + user.getVerified());
+
+        user.setVerified("true");          // ✅ yahi value set karni hai
+        userRepository.saveAndFlush(user); // ✅ force update
+
+        // dubara DB se read karke confirm kar lete hain
+        User reloaded = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found after update"));
+
+        System.out.println("verifyOtp -> After : verified = " + reloaded.getVerified());
+
+        return "OTP verified successfully! Your account is now active.";
     }
 
-    // 🔥 LOGIN – token + roles return
+    // ------------- LOGIN -------------
     @Override
     public LoginResponseDto loginUser(LoginRequestDto loginRequestDto) {
-        User user = userRepository.findByEmail(loginRequestDto.getEmail())
+        String email = loginRequestDto.getEmail().trim().toLowerCase();
+
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (!passwordEncoder.matches(loginRequestDto.getPassword(), user.getPassword())) {
             throw new RuntimeException("Invalid credentials");
         }
 
+        // verified check
         String v = user.getVerified();
+        System.out.println("loginUser -> verified in DB = " + v);
+
         if (v == null || !v.trim().equalsIgnoreCase("true")) {
             throw new RuntimeException("You are not verified yet. Please verify OTP first.");
         }
@@ -121,7 +138,7 @@ public class UserServiceImp implements UserService {
         String token = jwtUtil.generateToken(user.getEmail());
 
         List<String> roleNames = user.getRoles().stream()
-                .map(Enum::name)  // ADMIN, MENTOR, STUDENT
+                .map(Enum::name)
                 .toList();
 
         return new LoginResponseDto(
@@ -133,16 +150,14 @@ public class UserServiceImp implements UserService {
         );
     }
 
-    // 🔥 RESET PASSWORD FLOW (tumhara hi logic, thoda clean)
-
+    // ------------- RESET PASSWORD (tumhara hi logic) -------------
     @Override
-    public String resetPasswordSendOtp(String email) {
+    public String resetPasswordSendOtp(String email){
         String otp = EmailService.generateAlphanumericOtp(6);
         otpService.saveOtp(email, otp);
-
         emailService.sendSimpleEmail(
                 email,
-                "EduTechnoz Reset Password OTP",
+                "EduTechnoz reset password Verification OTP",
                 "Your OTP is: " + otp
         );
         return "✅ OTP sent to email. Please verify!";
@@ -150,6 +165,7 @@ public class UserServiceImp implements UserService {
 
     @Override
     public String resetPasswordVerifyOtp(String email, String otp) {
+
         boolean isValid = otpService.validateOtp(email, otp);
 
         if (!isValid) {
@@ -187,15 +203,12 @@ public class UserServiceImp implements UserService {
             if (email == null) {
                 return "❌ Invalid or expired reset link!";
             }
-
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new RuntimeException("User not found!"));
 
             user.setPassword(passwordEncoder.encode(newPassword));
             userRepository.save(user);
-
             tokenStorage.remove(email);
-
             return "✅ Password successfully changed!";
         } catch (Exception e) {
             return "❌ Invalid or expired reset link!";
